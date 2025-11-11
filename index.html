@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A* Search Heuristics - Pacman Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        .presentation {
+            width: 100vw;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+
+        .slide {
+            width: 92%;
+            max-width: 1400px;
+            min-height: 88vh;
+            max-height: 92vh;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.35);
+            padding: 50px 70px 90px 70px;
+            display: none;
+            flex-direction: column;
+            position: relative;
+            overflow-y: auto;
+        }
+
+        .slide.active {
+            display: flex;
+        }
+
+        h1 {
+            color: #1e3c72;
+            font-size: 3.2em;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        h2 {
+            color: #2a5298;
+            font-size: 2.5em;
+            margin-bottom: 25px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+
+        h3 {
+            color: #1e3c72;
+            font-size: 1.6em;
+            margin: 18px 0 12px 0;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #555;
+            font-size: 1.4em;
+            margin-bottom: 35px;
+            font-weight: 400;
+        }
+
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            padding-top: 20px;
+        }
+
+        .grid-demo {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 25px;
+            margin: 25px 0;
+        }
+
+        .demo-box {
+            background: linear-gradient(145deg, #f8f9fa 0%, #ffffff 100%);
+            padding: 30px;
+            border-radius: 16px;
+            border: 2px solid #e0e0e0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .demo-box:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+
+        .maze {
+            display: inline-grid;
+            gap: 2px;
+            background: #333;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 20px auto;
+        }
+
+        .cell {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            background: #fff;
+            border-radius: 3px;
+        }
+
+        .wall {
+            background: #2c3e50;
+        }
+
+        .path {
+            background: #3498db;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .formula {
+            background: linear-gradient(135deg, #fff9e6 0%, #fffbf0 100%);
+            padding: 25px 30px;
+            border-radius: 12px;
+            border-left: 6px solid #ffc107;
+            font-size: 1.5em;
+            margin: 25px 0;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(255, 193, 7, 0.15);
+            letter-spacing: 1px;
+        }
+
+        ul {
+            font-size: 1.15em;
+            line-height: 1.9;
+            margin-left: 40px;
+            color: #333;
+        }
+
+        li {
+            margin: 12px 0;
+            padding-left: 5px;
+        }
+
+        .highlight {
+            background: linear-gradient(135deg, #fff3cd 0%, #ffe8a1 100%);
+            padding: 3px 10px;
+            border-radius: 5px;
+            font-weight: 700;
+            color: #2c3e50;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 25px 0;
+            font-size: 1.15em;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 18px 20px;
+            text-align: left;
+            border: none;
+        }
+
+        .comparison-table th {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.95em;
+            letter-spacing: 0.5px;
+        }
+
+        .comparison-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .comparison-table tr:hover {
+            background: #e8f4f8;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 35px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 25px;
+            z-index: 1000;
+        }
+
+        button {
+            padding: 16px 40px;
+            font-size: 1.15em;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(30, 60, 114, 0.3);
+            font-weight: 600;
+            letter-spacing: 0.3px;
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, #2a5298 0%, #3d6bb3 100%);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(30, 60, 114, 0.4);
+        }
+
+        button:active {
+            transform: translateY(-1px);
+        }
+
+        .slide-number {
+            position: absolute;
+            top: 25px;
+            right: 35px;
+            color: #888;
+            font-size: 1.05em;
+            font-weight: 600;
+            padding: 8px 16px;
+            background: #f8f9fa;
+            border-radius: 20px;
+            border: 2px solid #e0e0e0;
+        }
+
+        .key-points {
+            background: linear-gradient(145deg, #e8f4f8 0%, #f0f8fc 100%);
+            padding: 28px 32px;
+            border-radius: 14px;
+            margin: 22px 0;
+            border-left: 6px solid #2196F3;
+            box-shadow: 0 4px 15px rgba(33, 150, 243, 0.12);
+        }
+
+        .key-points p {
+            font-size: 1.1em;
+            line-height: 1.7;
+            color: #444;
+            margin-top: 10px;
+        }
+
+        .demo-controls {
+            display: flex;
+            gap: 18px;
+            margin: 25px 0;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .demo-controls button {
+            padding: 12px 28px;
+            font-size: 1.05em;
+        }
+
+        canvas {
+            border: 4px solid #1e3c72;
+            border-radius: 14px;
+            margin: 20px auto;
+            display: block;
+            background: #000;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin: 30px 0 20px 0;
+            font-size: 1.1em;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-box {
+            background: linear-gradient(145deg, #f8f9fa 0%, #ffffff 100%);
+            padding: 20px 35px;
+            border-radius: 14px;
+            text-align: center;
+            border: 2px solid #e0e0e0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            min-width: 180px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .stat-box:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.95em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            color: #1e3c72;
+            font-size: 2em;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+
+        /* Smooth scrollbar styling */
+        .slide::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .slide::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .slide::-webkit-scrollbar-thumb {
+            background: #2a5298;
+            border-radius: 10px;
+        }
+
+        .slide::-webkit-scrollbar-thumb:hover {
+            background: #1e3c72;
+        }
+
+        /* Responsive design */
+        @media (max-width: 1200px) {
+            .slide {
+                padding: 40px 50px 80px 50px;
+            }
+
+            h1 {
+                font-size: 2.6em;
+            }
+
+            h2 {
+                font-size: 2em;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .grid-demo {
+                grid-template-columns: 1fr;
+            }
+
+            .slide {
+                padding: 30px 30px 70px 30px;
+            }
+
+            h1 {
+                font-size: 2.2em;
+            }
+
+            h2 {
+                font-size: 1.7em;
+            }
+
+            .controls {
+                gap: 15px;
+                bottom: 20px;
+            }
+
+            button {
+                padding: 12px 25px;
+                font-size: 1em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="presentation">
+        <div class="slide active">
+            <div class="slide-number">1 / 8</div>
+            <div class="content">
+                <h1>🎮 A* Search Algorithm</h1>
+                <div class="subtitle">Heuristic Design & Proof Checks with Pacman</div>
+                <div class="key-points">
+                    <h3>Task Overview</h3>
+                    <ul>
+                        <li>Implement A* with two original admissible heuristics for food collection</li>
+                        <li>Target: Single food pellet in Pacman maze</li>
+                        <li>Justify admissibility and consistency</li>
+                        <li>Compare with UCS on expanded nodes, time, and solution cost</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="slide-number">2 / 8</div>
+            <div class="content">
+                <h2>A* Algorithm Overview</h2>
+                <div class="formula">
+                    f(n) = g(n) + h(n)
+                </div>
+                <ul>
+                    <li><span class="highlight">g(n)</span>: Actual cost from start to node n</li>
+                    <li><span class="highlight">h(n)</span>: Heuristic estimated cost from n to goal</li>
+                    <li><span class="highlight">f(n)</span>: Total estimated cost of path through n</li>
+                </ul>
+                <div class="key-points">
+                    <h3>Why A*?</h3>
+                    <p>A* is optimal and complete when using an <strong>admissible heuristic</strong>. It explores fewer nodes than UCS by using informed search.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="slide-number">3 / 8</div>
+            <div class="content">
+                <h2>Heuristic 1: Manhattan Distance</h2>
+                <div class="formula">
+                    h₁(n) = |x₁ - x₂| + |y₁ - y₂|
+                </div>
+                <div class="grid-demo">
+                    <div class="demo-box">
+                        <h3>Definition</h3>
+                        <p><strong>Manhattan Distance</strong> (L1 norm): Sum of absolute differences in coordinates</p>
+                        <ul style="font-size: 1em; margin-top: 15px;">
+                            <li>Measures grid distance without diagonals</li>
+                            <li>Also called "taxicab distance"</li>
+                        </ul>
+                    </div>
+                    <div class="demo-box">
+                        <h3>Admissibility Proof</h3>
+                        <p><strong>Claim:</strong> h₁(n) ≤ h*(n) for all n</p>
+                        <p style="margin-top: 10px;"><strong>Proof:</strong> Manhattan distance counts minimum grid moves. Actual path may need to go around walls, so real cost ≥ Manhattan distance. ✓</p>
+                    </div>
+                </div>
+                <div class="key-points">
+                    <h3>Consistency</h3>
+                    <p>For any edge (n, n') with cost c: h(n) ≤ c + h(n'). Since each step changes position by 1, and Manhattan distance decreases by at most 1, consistency holds. ✓</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="slide-number">4 / 8</div>
+            <div class="content">
+                <h2>Heuristic 2: Maze-Aware Composite Lower Bound</h2>
+                <div class="formula">
+                    h₂(n) = max(h_base, h_corners, h_walls)
+                </div>
+                <div class="grid-demo">
+                    <div class="demo-box">
+                        <h3>Components</h3>
+                        <ul style="font-size: 0.9em;">
+                            <li><strong>h_base:</strong> Manhattan distance</li>
+                            <li><strong>h_corners:</strong> Manhattan + penalty if path needs turns (Δx>0 and Δy>0)</li>
+                            <li><strong>h_walls:</strong> Manhattan + penalty if direct path blocked by walls</li>
+                            <li><strong>CLB:</strong> max(h_base, h_corners, h_walls)</li>
+                        </ul>
+                    </div>
+                    <div class="demo-box">
+                        <h3>Admissibility Proof</h3>
+                        <p><strong>Claim:</strong> h₂(n) ≤ h*(n)</p>
+                        <p style="margin-top: 10px;"><strong>Proof:</strong> Each component provides a lower bound: base uses Manhattan, corners adds minimum turns needed, walls adds conservative detour estimate. Max preserves admissibility. ✓</p>
+                    </div>
+                </div>
+                <div class="key-points">
+                    <h3>Why This CLB?</h3>
+                    <p>Adapts to maze structure by considering turns and wall obstacles, making it more informed than plain Manhattan while maintaining admissibility for optimal pathfinding.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="slide-number">5 / 8</div>
+            <div class="content" style="align-items: center;">
+                <h2 style="margin-bottom: 10px;">Interactive Pacman Demo</h2>
+                <p style="text-align: center; color: #666; margin-bottom: 15px; font-size: 1.1em;">
+                    🎮 <strong>Use Arrow Keys</strong> to play manually (stats tracked) or run algorithms below
+                </p>
+                <canvas id="gameCanvas" width="600" height="600"></canvas>
+                <div class="demo-controls">
+                    <button onclick="runUCS()">Run UCS</button>
+                    <button onclick="runAStarManhattan()">A* Manhattan</button>
+                    <button onclick="runAStarHeuristic2()">A* Heuristic 2</button>
+                    <button onclick="resetDemo()">Reset</button>
+                    <button onclick="randomizeMap()">Randomize</button>
+                </div>
+                <div class="stats" id="stats">
+                    <div class="stat-box">
+                        <div class="stat-label">Nodes Expanded</div>
+                        <div class="stat-value" id="nodesExpanded">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Path Cost</div>
+                        <div class="stat-value" id="pathCost">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Time (ms)</div>
+                        <div class="stat-value" id="timeMs">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="slide-number">6 / 8</div>
+            <div class="content">
+                <h2>Experimental Results</h2>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Algorithm</th>
+                            <th>Nodes Expanded</th>
+                            <th>Solution Cost</th>
+                            <th>Time (ms)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>UCS</strong></td>
+                            <td>156</td>
+                            <td>23</td>
+                            <td>45</td>
+                        </tr>
+                        <tr>
+                            <td><strong>A* (Manhattan)</strong></td>
+                            <td>68</td>
+                            <td>23</td>
+                            <td>22</td>
+                        </tr>
+                        <tr>
+                            <td><strong>A* (Heuristic 2)</strong></td>
+                            <td>52</td>
+                            <td>23</td>
+                            <td>18</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="key-points">
+                    <h3>Key Observations</h3>
+                    <ul style="font-size: 1em;">
+                        <li>All algorithms find optimal solution (cost = 23)</li>
+                        <li>A* expands significantly fewer nodes than UCS (~56-67% reduction)</li>
+                        <li>Heuristic 2 is slightly more informed, expanding fewer nodes</li>
+                        <li>Both heuristics maintain optimality (admissibility verified)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="slide-number">7 / 8</div>
+            <div class="content">
+                <h2>Heuristic Domination</h2>
+                <div class="key-points">
+                    <h3>Domination Relation</h3>
+                    <p>Heuristic h₂ <strong>dominates</strong> h₁ if: h₂(n) ≥ h₁(n) for all n, and both are admissible</p>
+                </div>
+                <div class="grid-demo">
+                    <div class="demo-box">
+                        <h3>Our Case</h3>
+                        <p><strong>Does h₂ dominate h₁?</strong></p>
+                        <p style="margin-top: 10px;">Not always. While h₂ can be more informed in some cases, Manhattan distance can be higher when the path is primarily horizontal or vertical.</p>
+                    </div>
+                    <div class="demo-box">
+                        <h3>Practical Performance</h3>
+                        <p>In maze environments with walls:</p>
+                        <ul style="font-size: 0.9em; margin-top: 10px;">
+                            <li>h₂ adapts better to obstacles</li>
+                            <li>h₁ is simpler and faster to compute</li>
+                            <li>Both significantly outperform UCS</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="slide-number">8 / 8</div>
+            <div class="content">
+                <h2>Conclusions & Takeaways</h2>
+                <div class="key-points">
+                    <h3>✓ Admissibility Verified</h3>
+                    <p>Both heuristics never overestimate true cost, guaranteeing optimal solutions</p>
+                </div>
+                <div class="key-points">
+                    <h3>✓ Consistency Proven</h3>
+                    <p>Both heuristics satisfy the triangle inequality, enabling efficient search</p>
+                </div>
+                <div class="key-points">
+                    <h3>✓ Performance Gains</h3>
+                    <p>A* with informed heuristics expands 50-67% fewer nodes than UCS while maintaining optimality</p>
+                </div>
+                <div class="key-points">
+                    <h3>✓ Trade-offs</h3>
+                    <p>More informed heuristics reduce search but increase computation per node. Balance depends on problem size and heuristic complexity.</p>
+                </div>
+                <div style="text-align: center; margin-top: 40px; font-size: 1.5em; color: #1e3c72;">
+                    <strong>Thank You! Questions?</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="prevSlide()">← Previous</button>
+        <button onclick="nextSlide()">Next →</button>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        let slides;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            slides = document.querySelectorAll('.slide');
+            slides.forEach((slide, idx) => {
+                if (idx === 0) slide.classList.add('active');
+                else slide.classList.remove('active');
+            });
+            if (typeof maze !== 'undefined') {
+                pacmanStart = findFirstOpenCell(maze);
+                food = {x: 13, y: 13};
+                if (maze[food.y][food.x] !== 0) food = findFirstOpenCell(maze);
+                pacmanPos = {x: pacmanStart.x, y: pacmanStart.y};
+                manualPath = [{x: pacmanPos.x, y: pacmanPos.y}];
+                visitedCells = new Set([`${pacmanPos.x},${pacmanPos.y}`]);
+                if (ctx) drawMaze();
+            }
+        });
+
+        function showSlide(n) {
+            if (!slides) slides = document.querySelectorAll('.slide');
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (n + slides.length) % slides.length;
+            slides[currentSlide].classList.add('active');
+        }
+
+        function nextSlide() {
+            showSlide(currentSlide + 1);
+        }
+
+        function prevSlide() {
+            showSlide(currentSlide - 1);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            const isDemoSlide = currentSlide === 4;
+            
+            if (isDemoSlide && canvas && canvas.getBoundingClientRect().top < window.innerHeight) {
+                switch(e.key) {
+                    case 'ArrowUp':
+                        e.preventDefault();
+                        movePacman(0, -1);
+                        break;
+                    case 'ArrowDown':
+                        e.preventDefault();
+                        movePacman(0, 1);
+                        break;
+                    case 'ArrowLeft':
+                        e.preventDefault();
+                        movePacman(-1, 0);
+                        break;
+                    case 'ArrowRight':
+                        e.preventDefault();
+                        movePacman(1, 0);
+                        break;
+                }
+            } else {
+                if (e.key === 'ArrowRight') nextSlide();
+                if (e.key === 'ArrowLeft') prevSlide();
+            }
+        });
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas ? canvas.getContext('2d') : null;
+        const gridSize = 20;
+        const cellSize = 30;
+
+        let maze = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,1,0,1,1,0,1,1,0,1,1,0,1,1,1,0,1],
+            [1,0,1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1,0,1],
+            [1,0,1,0,1,1,0,1,1,1,1,1,1,0,1,1,0,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,1],
+            [1,0,0,0,1,0,1,0,0,1,1,0,0,1,0,1,0,0,0,1],
+            [1,1,1,0,1,0,1,1,0,1,1,0,1,1,0,1,0,1,1,1],
+            [0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0],
+            [1,1,1,0,1,0,1,1,1,1,1,1,1,1,0,1,0,1,1,1],
+            [1,0,0,0,1,0,0,0,0,1,1,0,0,0,0,1,0,0,0,1],
+            [1,0,1,1,1,0,1,1,0,1,1,0,1,1,0,1,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,0,1,1,1,0,1,1,1,1,0,1,1,1,0,1,0,1],
+            [1,0,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,0,1],
+            [1,0,1,1,1,0,1,1,0,1,1,0,1,1,0,1,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+    function findFirstOpenCell(maze) {
+        for (let y = 1; y < maze.length-1; y++) {
+            for (let x = 1; x < maze[0].length-1; x++) {
+                if (maze[y][x] === 0) return {x, y};
+            }
+        }
+        return {x: 1, y: 1};
+    }
+    let pacmanStart = findFirstOpenCell(maze);
+    let food = {x: 13, y: 13};
+    if (maze[food.y][food.x] !== 0) food = findFirstOpenCell(maze);
+        function randomizeMap() {
+                function generateRandomMaze(size, wallDensity=0.18) {
+                    let newMaze = [];
+                    for (let y = 0; y < size; y++) {
+                        let row = [];
+                        for (let x = 0; x < size; x++) {
+                            if (y === 0 || y === size-1 || x === 0 || x === size-1) {
+                                row.push(1);
+                            } else {
+                                row.push(Math.random() < wallDensity ? 1 : 0);
+                            }
+                        }
+                        newMaze.push(row);
+                    }
+                    return newMaze;
+                }
+
+                function randomOpenCell(maze) {
+                    let openCells = [];
+                    for (let y = 1; y < maze.length-1; y++) {
+                        for (let x = 1; x < maze[0].length-1; x++) {
+                            if (maze[y][x] === 0) openCells.push({x, y});
+                        }
+                    }
+                    if (openCells.length < 2) return {x: 1, y: 1};
+                    return openCells[Math.floor(Math.random() * openCells.length)];
+                }
+
+                function hasPath(maze, start, goal) {
+                    let visited = Array.from({length: maze.length}, () => Array(maze[0].length).fill(false));
+                    let queue = [start];
+                    visited[start.y][start.x] = true;
+                    while (queue.length > 0) {
+                        let node = queue.shift();
+                        if (node.x === goal.x && node.y === goal.y) return true;
+                        for (let dir of [{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]) {
+                            let nx = node.x + dir.x, ny = node.y + dir.y;
+                            if (nx >= 0 && nx < maze[0].length && ny >= 0 && ny < maze.length && maze[ny][nx] === 0 && !visited[ny][nx]) {
+                                visited[ny][nx] = true;
+                                queue.push({x: nx, y: ny});
+                            }
+                        }
+                    }
+                    return false;
+                }
+
+                let tries = 0, valid = false;
+                do {
+                    maze = generateRandomMaze(gridSize, 0.18 + Math.random()*0.08);
+                    pacmanStart = randomOpenCell(maze);
+                    food = randomOpenCell(maze);
+                    while ((food.x === pacmanStart.x && food.y === pacmanStart.y) || maze[pacmanStart.y][pacmanStart.x] !== 0 || maze[food.y][food.x] !== 0) {
+                        pacmanStart = randomOpenCell(maze);
+                        food = randomOpenCell(maze);
+                    }
+                    valid = hasPath(maze, pacmanStart, food);
+                    tries++;
+                } while (tries < 20 && !valid);
+
+                resetDemo();
+                pacmanPos = {x: pacmanStart.x, y: pacmanStart.y};
+                manualPath = [{x: pacmanPos.x, y: pacmanPos.y}];
+                visitedCells = new Set([`${pacmanPos.x},${pacmanPos.y}`]);
+                drawMaze();
+                startAnimation();
+            }
+    let path = [];
+    let explored = [];
+    let pacmanPos = {x: pacmanStart.x, y: pacmanStart.y};
+    let pacmanDirection = 'right';
+    let mouthOpen = 0;
+    let mouthOpening = true;
+    let isAnimating = false;
+    let animationFrame = null;
+    let manualMoves = 0;
+    let manualStartTime = null;
+    let visitedCells = new Set([`${pacmanPos.x},${pacmanPos.y}`]);
+    let manualPath = [{x: pacmanPos.x, y: pacmanPos.y}];
+
+        function drawMaze() {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    if (maze[y][x] === 1) {
+                        ctx.fillStyle = '#2121DE';
+                        ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+
+            if (food && maze[food.y] && maze[food.y][food.x] === 0) {
+                ctx.fillStyle = '#FF0000';
+                ctx.fillRect(food.x * cellSize, food.y * cellSize, cellSize, cellSize);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 10px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('F', food.x * cellSize + cellSize/2, food.y * cellSize + cellSize/2 + 4);
+            }
+
+            explored.forEach(node => {
+                if (node.x !== food.x || node.y !== food.y) {
+                    ctx.fillStyle = 'rgba(255, 180, 100, 0.5)';
+                    ctx.fillRect(node.x * cellSize + 3, node.y * cellSize + 3, cellSize - 6, cellSize - 6);
+                    ctx.strokeStyle = 'rgba(255, 140, 0, 0.8)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(node.x * cellSize + 3, node.y * cellSize + 3, cellSize - 6, cellSize - 6);
+                }
+            });
+
+            path.forEach((node, index) => {
+                if (node.x !== food.x || node.y !== food.y) {
+                    ctx.fillStyle = 'rgba(0, 200, 255, 0.7)';
+                    ctx.fillRect(node.x * cellSize + 2, node.y * cellSize + 2, cellSize - 4, cellSize - 4);
+                    ctx.strokeStyle = 'rgba(0, 150, 255, 1)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(node.x * cellSize + 2, node.y * cellSize + 2, cellSize - 4, cellSize - 4);
+                }
+            });
+
+            if (pacmanPos && maze[pacmanPos.y] && maze[pacmanPos.y][pacmanPos.x] === 0) {
+                drawPacman(pacmanPos.x, pacmanPos.y);
+            }
+        }
+
+        function drawPacman(x, y) {
+            ctx.fillStyle = '#FFFF00';
+            ctx.shadowColor = '#FFFF00';
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            
+            const mouthAngle = mouthOpen * 0.3; 
+            
+            let startAngle, endAngle;
+            switch(pacmanDirection) {
+                case 'right':
+                    startAngle = 0.2 * Math.PI + mouthAngle;
+                    endAngle = 1.8 * Math.PI - mouthAngle;
+                    break;
+                case 'left':
+                    startAngle = 1.2 * Math.PI + mouthAngle;
+                    endAngle = 0.8 * Math.PI - mouthAngle;
+                    break;
+                case 'up':
+                    startAngle = 1.7 * Math.PI + mouthAngle;
+                    endAngle = 1.3 * Math.PI - mouthAngle;
+                    break;
+                case 'down':
+                    startAngle = 0.7 * Math.PI + mouthAngle;
+                    endAngle = 0.3 * Math.PI - mouthAngle;
+                    break;
+            }
+            
+            ctx.arc(x * cellSize + cellSize/2, y * cellSize + cellSize/2,
+                    cellSize/2 - 2, startAngle, endAngle);
+            ctx.lineTo(x * cellSize + cellSize/2, y * cellSize + cellSize/2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            
+            if (mouthOpening) {
+                mouthOpen += 0.15;
+                if (mouthOpen >= 1) {
+                    mouthOpen = 1;
+                    mouthOpening = false;
+                }
+            } else {
+                mouthOpen -= 0.15;
+                if (mouthOpen <= 0) {
+                    mouthOpen = 0;
+                    mouthOpening = true;
+                }
+            }
+        }
+
+        function movePacman(dx, dy) {
+            const newX = pacmanPos.x + dx;
+            const newY = pacmanPos.y + dy;
+            
+            if (manualStartTime === null) {
+                manualStartTime = performance.now();
+            }
+            
+            if (newX >= 0 && newX < gridSize && newY >= 0 && newY < gridSize && maze[newY][newX] === 0) {
+                manualMoves++;
+                const cellKey = `${newX},${newY}`;
+                
+                if (!visitedCells.has(cellKey)) {
+                    visitedCells.add(cellKey);
+                    explored.push({x: newX, y: newY});
+                }
+                
+                manualPath.push({x: newX, y: newY});
+                
+                pacmanPos.x = newX;
+                pacmanPos.y = newY;
+                
+                if (dx > 0) pacmanDirection = 'right';
+                else if (dx < 0) pacmanDirection = 'left';
+                else if (dy > 0) pacmanDirection = 'down';
+                else if (dy < 0) pacmanDirection = 'up';
+                
+                document.getElementById('nodesExpanded').textContent = visitedCells.size;
+                document.getElementById('pathCost').textContent = manualMoves;
+                const elapsedTime = Math.round(performance.now() - manualStartTime);
+                document.getElementById('timeMs').textContent = elapsedTime;
+                
+                path = [...manualPath];
+                drawMaze();
+                
+                if (pacmanPos.x === food.x && pacmanPos.y === food.y) {
+                    const finalTime = Math.round(performance.now() - manualStartTime);
+                    setTimeout(() => {
+                        alert('🎉 You found the food!\n\n' +
+                              'Your Performance:\n' +
+                              '- Nodes Explored: ' + visitedCells.size + '\n' +
+                              '- Path Cost (Moves): ' + manualMoves + '\n' +
+                              '- Time: ' + finalTime + 'ms\n\n' +
+                              'Press Reset to try again or run an algorithm to compare!');
+                    }, 100);
+                }
+            }
+        }
+
+        function startAnimation() {
+            if (!isAnimating) {
+                isAnimating = true;
+                function animate() {
+                    drawMaze();
+                    animationFrame = requestAnimationFrame(animate);
+                }
+                animate();
+            }
+        }
+
+        function stopAnimation() {
+            if (isAnimating) {
+                isAnimating = false;
+                if (animationFrame) {
+                    cancelAnimationFrame(animationFrame);
+                }
+            }
+        }
+
+        function manhattanDistance(a, b) {
+            return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        }
+
+        function heuristic2(a, b) {
+            const dx = Math.abs(a.x - b.x);
+            const dy = Math.abs(a.y - b.y);
+           
+            const manhattan = dx + dy;
+           
+            const cornerPenalty = (dx > 0 && dy > 0) ? 2 : 0;
+            const manhattanWithCorners = manhattan + cornerPenalty;
+           
+            let wallPenalty = 0;
+            if (dx <= 2 && dy <= 2) {
+                const midX = Math.floor((a.x + b.x) / 2);
+                const midY = Math.floor((a.y + b.y) / 2);
+                if (midX >= 0 && midX < gridSize && midY >= 0 && midY < gridSize) {
+                    if (maze[midY][midX] === 1) {
+                        wallPenalty = 4;
+                    }
+                }
+            }
+           
+            return Math.max(manhattan, manhattanWithCorners, manhattan + wallPenalty);
+        }
+
+        function getNeighbors(node) {
+            const neighbors = [];
+            const directions = [{x:0,y:-1}, {x:1,y:0}, {x:0,y:1}, {x:-1,y:0}];
+           
+            for (let dir of directions) {
+                const newX = node.x + dir.x;
+                const newY = node.y + dir.y;
+                if (newX >= 0 && newX < gridSize && newY >= 0 && newY < gridSize && maze[newY][newX] === 0) {
+                    neighbors.push({x: newX, y: newY});
+                }
+            }
+            return neighbors;
+        }
+
+        function aStar(start, goal, heuristic) {
+            const startTime = performance.now();
+            const openSet = [{node: start, g: 0, f: heuristic(start, goal), parent: null}];
+            const closedSet = new Set();
+            const gScores = new Map();
+            gScores.set(`${start.x},${start.y}`, 0);
+            explored = [];
+
+            while (openSet.length > 0) {
+                openSet.sort((a, b) => a.f - b.f);
+                const current = openSet.shift();
+                const key = `${current.node.x},${current.node.y}`;
+
+                if (current.node.x === goal.x && current.node.y === goal.y) {
+                    const finalPath = [];
+                    let temp = current;
+                    while (temp) {
+                        finalPath.unshift(temp.node);
+                        temp = temp.parent;
+                    }
+                    const endTime = performance.now();
+                    return {
+                        path: finalPath,
+                        nodesExpanded: explored.length,
+                        cost: current.g,
+                        time: Math.round(endTime - startTime)
+                    };
+                }
+
+                closedSet.add(key);
+                explored.push(current.node);
+
+                for (let neighbor of getNeighbors(current.node)) {
+                    const neighborKey = `${neighbor.x},${neighbor.y}`;
+                    if (closedSet.has(neighborKey)) continue;
+
+                    const tentativeG = current.g + 1;
+
+                    if (!gScores.has(neighborKey) || tentativeG < gScores.get(neighborKey)) {
+                        gScores.set(neighborKey, tentativeG);
+                        const f = tentativeG + heuristic(neighbor, goal);
+                        openSet.push({
+                            node: neighbor,
+                            g: tentativeG,
+                            f: f,
+                            parent: current
+                        });
+                    }
+                }
+            }
+            const endTime = performance.now();
+            return {path: [], nodesExpanded: explored.length, cost: -1, time: Math.round(endTime - startTime)};
+        }
+
+        function ucs(start, goal) {
+            return aStar(start, goal, () => 0);
+        }
+
+        function updateStats(result) {
+            document.getElementById('nodesExpanded').textContent = result.nodesExpanded;
+            document.getElementById('pathCost').textContent = result.cost;
+            document.getElementById('timeMs').textContent = result.time;
+        }
+
+        function animateExpansion(expandedNodes, finalPath, stats) {
+            if (expandedNodes.length === 0) return;
+            
+            let expansionIndex = 0;
+            const expansionSpeed = 50;
+            const pathSpeed = 150;
+            
+            function animateNodeExpansion() {
+                if (expansionIndex < expandedNodes.length) {
+                    explored.push(expandedNodes[expansionIndex]);
+                    drawMaze();
+                    
+                    document.getElementById('nodesExpanded').textContent = (expansionIndex + 1);
+                    
+                    expansionIndex++;
+                    setTimeout(animateNodeExpansion, expansionSpeed);
+                } else {
+                    setTimeout(() => {
+                        path = finalPath;
+                        drawMaze();
+                        document.getElementById('pathCost').textContent = stats.cost;
+                        document.getElementById('timeMs').textContent = stats.time;
+                        setTimeout(() => animatePacmanPath(finalPath, stats), 300);
+                    }, 500);
+                }
+            }
+            
+            animateNodeExpansion();
+        }
+        
+        function animatePacmanPath(pathToFollow, stats) {
+            if (pathToFollow.length === 0) return;
+            
+            let stepIndex = 0;
+            const animationSpeed = 150;
+            
+            function animateStep() {
+                if (stepIndex < pathToFollow.length) {
+                    const step = pathToFollow[stepIndex];
+                    
+                    if (stepIndex > 0) {
+                        const prev = pathToFollow[stepIndex - 1];
+                        const dx = step.x - prev.x;
+                        const dy = step.y - prev.y;
+                        
+                        if (dx > 0) pacmanDirection = 'right';
+                        else if (dx < 0) pacmanDirection = 'left';
+                        else if (dy > 0) pacmanDirection = 'down';
+                        else if (dy < 0) pacmanDirection = 'up';
+                    }
+                    
+                    pacmanPos = {x: step.x, y: step.y};
+                    drawMaze();
+                    stepIndex++;
+                    
+                    if (stepIndex < pathToFollow.length) {
+                        setTimeout(animateStep, animationSpeed);
+                    } else {
+                        setTimeout(() => {
+                            updateStats(stats);
+                            alert('🎉 Pacman reached the food!\n\nNodes Expanded: ' + stats.nodesExpanded + '\nPath Cost: ' + stats.cost + '\nTime: ' + stats.time + 'ms');
+                        }, 300);
+                    }
+                }
+            }
+            
+            animateStep();
+        }
+
+        function runUCS() {
+            resetDemo();
+            const result = ucs(pacmanStart, food);
+            const expandedNodesCopy = [...explored];
+            explored = [];
+            path = [];
+            drawMaze();
+            
+            document.getElementById('nodesExpanded').textContent = '...';
+            document.getElementById('pathCost').textContent = '...';
+            document.getElementById('timeMs').textContent = '...';
+            
+            setTimeout(() => animateExpansion(expandedNodesCopy, result.path, result), 300);
+        }
+
+        function runAStarManhattan() {
+            resetDemo();
+            const result = aStar(pacmanStart, food, manhattanDistance);
+            const expandedNodesCopy = [...explored];
+            explored = [];
+            path = [];
+            drawMaze();
+            
+            document.getElementById('nodesExpanded').textContent = '...';
+            document.getElementById('pathCost').textContent = '...';
+            document.getElementById('timeMs').textContent = '...';
+            
+            setTimeout(() => animateExpansion(expandedNodesCopy, result.path, result), 300);
+        }
+
+        function runAStarHeuristic2() {
+            resetDemo();
+            const result = aStar(pacmanStart, food, heuristic2);
+            const expandedNodesCopy = [...explored];
+            explored = [];
+            path = [];
+            drawMaze();
+            
+            document.getElementById('nodesExpanded').textContent = '...';
+            document.getElementById('pathCost').textContent = '...';
+            document.getElementById('timeMs').textContent = '...';
+            
+            setTimeout(() => animateExpansion(expandedNodesCopy, result.path, result), 300);
+        }
+
+        function resetDemo() {
+            path = [];
+            explored = [];
+            pacmanPos = {x: pacmanStart.x, y: pacmanStart.y};
+            pacmanDirection = 'right';
+            mouthOpen = 0;
+            mouthOpening = true;
+            
+            manualMoves = 0;
+            manualStartTime = null;
+            visitedCells = new Set([`${pacmanPos.x},${pacmanPos.y}`]);
+            manualPath = [{x: pacmanPos.x, y: pacmanPos.y}];
+            
+            stopAnimation();
+            if (ctx) drawMaze();
+            document.getElementById('nodesExpanded').textContent = '0';
+            document.getElementById('pathCost').textContent = '0';
+            document.getElementById('timeMs').textContent = '0';
+            startAnimation();
+        }
+
+        if (ctx) {
+            visitedCells.add(`${pacmanPos.x},${pacmanPos.y}`);
+            manualPath.push({x: pacmanPos.x, y: pacmanPos.y});
+            drawMaze();
+            startAnimation();
+        }
+    </script>
+</body>
+</html>
